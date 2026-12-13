@@ -52,10 +52,7 @@ from hermes_cli.models_catalog_static import (
     _SILENT_DEFAULT_PROVIDERS,
     _xai_finalize_catalog,
     static_catalog_providers)
-from hermes_cli.models_reasoning_caps import (
-    _OPENROUTER_CATALOG_URL,
-    _seed_reasoning_caps,
-    openrouter_flex_overrides)
+from hermes_cli.models_reasoning_caps import _OPENROUTER_CATALOG_URL, _seed_reasoning_caps, openrouter_flex_overrides
 from hermes_cli.models_local import (
     _OLLAMA_LOCAL_MODELS_CACHE,
     _OLLAMA_LOCAL_MODELS_CACHE_TTL,

@@ -37,7 +37,7 @@ from tui_gateway.pet_sheet import _clone_pet_payload, _pet_row_frame_counts, _pe
 from utils import is_truthy_value
 from session_rules.session_ids import new_session_id
 from terminal_backends.local import hermes_subprocess_env
-from agent.fast_mode import STATIC_TIERS
+from hermes_cli.openrouter_flex import is_fast_tier
 from agent.replay_cleanup import canonicalize_replay_history
 from agent.reasoning_effort import session_effort_wire
 from agent.voice_turn_route import session_runtime_view
@@ -1481,7 +1481,7 @@ def _session_info(agent, session: dict | None = None) -> dict:
         "provider": pending_provider or provider,
         "reasoning_effort": reasoning_effort, "reasoning_effort_wire": reasoning_effort_wire,
         "service_tier": service_tier,
-        "fast": service_tier in STATIC_TIERS and service_tier != "flex" and _fast_tier_applies(agent, model, pending_provider or provider,
+        "fast": is_fast_tier(service_tier) and _fast_tier_applies(agent, model, pending_provider or provider,
                                                                     route_known=not pending_provider, tier=service_tier),
         "yolo": yolo, "approval_mode": approval_mode,
         "tools": dict(mirror.get("tools") or {}) if isinstance(mirror.get("tools"), dict) else {},

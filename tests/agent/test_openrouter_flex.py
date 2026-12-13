@@ -10,7 +10,7 @@ import pytest
 
 from agent.fast_mode import SERVICE_TIER_WORDS, STATIC_TIERS, parse_service_tier, service_tier_word
 from agent.usage_pricing import CanonicalUsage, estimate_usage_cost, with_served_service_tier
-from hermes_cli import models, models_reasoning_caps as caps
+from hermes_cli import models, openrouter_flex as caps
 
 MODEL = "thinkingmachines/inkling-2-small"
 OR_URL = "https://openrouter.ai/api/v1"

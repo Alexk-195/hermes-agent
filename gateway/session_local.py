@@ -567,7 +567,7 @@ def _resolve_session_effort_fields(
 
 def effort_fields(config, tier, model, provider, base_url, api_mode=None):
     """Session-info ``reasoning_effort`` / ``_wire`` / ``service_tier`` / ``fast`` for one resolved route."""
-    from agent.fast_mode import STATIC_TIERS
+    from hermes_cli.openrouter_flex import is_fast_tier
     from agent.reasoning_effort import session_effort_wire
     from hermes_cli.models import resolve_fast_mode_overrides
     tier = tier or ''
@@ -576,7 +576,7 @@ def effort_fields(config, tier, model, provider, base_url, api_mode=None):
         effort = 'none' if config.get('enabled') is False else str(config.get('effort') or '')
     wire = session_effort_wire(effort, provider, model, api_mode, base_url)
     try:
-        fast = tier in STATIC_TIERS and tier != 'flex' and resolve_fast_mode_overrides(
+        fast = is_fast_tier(tier) and resolve_fast_mode_overrides(
             model, provider=provider or None, base_url=base_url or None, tier=tier) is not None
     except Exception:  # health: allow BLE001 -- main's _fast_tier_applies gate: unknown means not Fast
         fast = False
@@ -585,8 +585,8 @@ def effort_fields(config, tier, model, provider, base_url, api_mode=None):
 
 def service_tier_fast(authority, ref, tier: str) -> bool:
     """Whether ``tier`` activates fast mode on ``ref``'s effective route."""
-    from agent.fast_mode import STATIC_TIERS
-    if tier not in STATIC_TIERS or tier == 'flex':  # flex is cheaper, not fast
+    from hermes_cli.openrouter_flex import is_fast_tier
+    if not is_fast_tier(tier):
         return False
     from gateway.session_policy import policy_for_source
     live = authority.sessions[ref.session_id]

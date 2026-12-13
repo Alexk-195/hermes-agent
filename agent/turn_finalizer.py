@@ -22,6 +22,7 @@ from agent.message_metadata import append_message, stamp_message_timestamp
 from agent.message_sanitization import _sanitize_surrogates
 from agent.review_signals import build_review_signals, skill_review_due
 from agent.served_model import result_model_fields
+from hermes_cli.openrouter_flex import usage_service_tier
 
 # Verification-continuation nudges (verify-on-stop / pre_verify) must be stripped from
 # returned/live history to avoid role-alternation breaks; the assistant response is
@@ -866,10 +867,7 @@ def finalize_turn(
         ) or 0,
         **{key: getattr(agent, f"session_{key}") for key in _SESSION_COST_KEYS},
         # Requested service tier, for billing audits (`hermes -z --usage-file`).
-        "service_tier": (
-            ((getattr(agent, "request_overrides", {}) or {}).get("extra_body") or {}).get("service_tier")
-            or (getattr(agent, "request_overrides", {}) or {}).get("service_tier")  # top-level, as flex is sent
-        ),
+        "service_tier": usage_service_tier(agent),
         "session_id": agent.session_id,
     }
     if agent._tool_guardrail_halt_decision is not None:
