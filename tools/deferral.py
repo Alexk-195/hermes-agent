@@ -36,6 +36,7 @@ from tools.tool_search_catalog import (
     CatalogEntry, _fn, _listing_group_label, _registry_entry, _registry_toolset,
     build_catalog, build_catalog_listing_with_form, hidden_declared_sources, search_catalog)
 from tools.connectors import CONNECTOR_BATCH_SENTINEL, is_connector_name
+from tools.deferral_engine import describe_direct, engine_catalog, engine_tool_aliases, mark_direct
 from tools.connectors.search import (
     connections_in_scope, connector_entries_by_group, connectors_unavailable, remote_schemas_for)
 
@@ -705,26 +706,6 @@ def _shared_tool_record(entry: CatalogEntry) -> dict[str, Any]:
                          if isinstance(r, str)][:32]}
 
 
-DIRECT_TOOL_HINT = "directly available in your tool list: call it by name, not through tool_call"
-
-
-def _direct_record(record: dict[str, Any]) -> dict[str, Any]:
-    """Mark a record for a tool the session already carries in its own tool list (a context-engine tool)."""
-    return {**record, "direct": True, "hint": DIRECT_TOOL_HINT}
-
-
-def engine_tool_aliases(engine_tool_defs: Optional[Iterable[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
-    """``{name: function schema}`` of the tools the session's active context engine serves.
-    Callers pass the session's own engine tools (never global state), so a subagent or fork
-    without the engine passes nothing and the bridge behaves as before."""
-    out: dict[str, dict[str, Any]] = {}
-    for td in engine_tool_defs or ():
-        fn = _fn(td) if isinstance(td, dict) else {}
-        if fn.get("name"):
-            out[fn["name"]] = fn
-    return out
-
-
 def _available_source_summary(catalog: list[CatalogEntry]) -> list[dict[str, Any]]:
     """Deterministic summaries of connected and declared unavailable sources."""
     counts = Counter(_listing_group_label(entry.source_name) for entry in catalog)
@@ -766,9 +747,7 @@ def dispatch_tool_search(args: dict[str, Any], *, current_tool_defs: list[dict[s
     limit = (config.search_default_limit if raw_limit is None
              else _clamped_int(raw_limit, config.search_default_limit, 1, config.max_search_limit))
     catalog = build_catalog(_deferrable_in(current_tool_defs))
-    engine_entries = build_catalog([{"type": "function", "function": fn}
-                                    for fn in engine_tool_aliases(engine_tool_defs).values()])
-    direct_names = {e.name for e in engine_entries}
+    engine_entries, direct_names = engine_catalog(engine_tool_defs, build_catalog)
     remote_entries: list[list[CatalogEntry]] = [[] for _ in queries]
     hosted_failure: Optional[str] = None
     if connections_in_scope(current_tool_defs):
@@ -781,8 +760,7 @@ def dispatch_tool_search(args: dict[str, Any], *, current_tool_defs: list[dict[s
         corpus = engine_entries + catalog + remote_entries[position]
         hits = search_catalog(corpus, query, limit=limit)
         for h in hits:
-            record = _shared_tool_record(h)
-            tools_map.setdefault(h.name, _direct_record(record) if h.name in direct_names else record)
+            tools_map.setdefault(h.name, mark_direct(_shared_tool_record(h), h.name in direct_names))
         matches = [h.name for h in hits]
         group: dict[str, Any] = {"query": query, "matches": matches}
         if not matches and available_sources:
@@ -838,8 +816,7 @@ def dispatch_tool_describe(args: dict[str, Any], *, current_tool_defs: list[dict
         fn = by_name.get(name)
         remote_fn = remote_schemas.get(name)
         if name in engine_fns:
-            tools[name] = _direct_record({"description": engine_fns[name].get("description", ""),
-                                          "parameters": engine_fns[name].get("parameters", {})})
+            tools[name] = describe_direct(engine_fns[name])
         elif fn is not None:
             tools[name] = {"description": fn.get("description", ""),
                            "parameters": fn.get("parameters", {})}

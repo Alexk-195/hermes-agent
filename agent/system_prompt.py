@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from agent.context_engine_hooks import engine_prompt_parts
 from agent.delegation_context import owned_kanban_task
 from agent.prompt_cache_scope import conversation_id
 from agent.prompt_builder import (
@@ -570,15 +571,7 @@ def _memory_parts(agent: Any) -> list[str]:
                 _ext_mem_block = None
             if _ext_mem_block:
                 parts.append(_ext_mem_block)
-    # Context engine block, gated like its tools: only when the engine's tools are in this session.
-    if getattr(agent, "_context_engine_tool_names", None) and getattr(agent, "context_compressor", None):
-        try:
-            _engine_block = agent.context_compressor.system_prompt_block()
-        except Exception:
-            logger.debug("Context engine system_prompt_block failed", exc_info=True)
-            _engine_block = None
-        if isinstance(_engine_block, str) and _engine_block.strip():
-            parts.append(_engine_block.strip())
+    parts += engine_prompt_parts(agent)
     return parts
 
 

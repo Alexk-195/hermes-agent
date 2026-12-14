@@ -41,14 +41,14 @@ from agent.lsp import deferred as lsp_deferred
 from agent.prompt_cache_scope import conversation_id
 from agent.inline_tool_executors import (
     INLINE_TOOL_EXECUTORS, InlineToolContext, apply_transform_tool_result,
-    context_engine_tool_defs, emit_on_tool_start, emit_terminal_post_tool_call, is_context_engine_tool,
+    emit_on_tool_start, emit_terminal_post_tool_call, is_context_engine_tool,
     is_memory_provider_tool, resolve_invoke_tool_executor, tool_hook_ids,
 )
 from agent.message_metadata import stamp_data_use
 from agent.session_persistence import sync_rewritten_tool_rows
 from agent.tool_search_bridge import (
-    _canonical_tool_name, _context_engine_bridge_call, _tool_search_scoped_names,
-    _unwrap_tool_search_call,
+    _canonical_tool_name, _tool_search_scoped_names, _unwrap_tool_search_call, engine_tool_kwargs, is_via_bridge,
+    with_direct_tip,
 )
 from agent.tool_dispatch_helpers import (
     _NEVER_PARALLEL_TOOLS, _is_destructive_command, _append_subdir_hint_to_multimodal,
@@ -382,8 +382,7 @@ class _ParsedCall:
     via_bridge: bool = False  # a context-engine tool reached through ``tool_call``
 
     def ref(self, task_id: str) -> _ToolCallRef:
-        return _ToolCallRef(self.name, self.args, task_id, _pairing_tool_call_id(self.tool_call), self.middleware_trace,
-                            self.via_bridge)
+        return _ToolCallRef(self.name, self.args, task_id, _pairing_tool_call_id(self.tool_call), self.middleware_trace, self.via_bridge)
 
 
 def _parse_tool_call(agent, tool_call, *, flatten_probe: bool = False) -> _ParsedCall:
@@ -392,8 +391,7 @@ def _parse_tool_call(agent, tool_call, *, flatten_probe: bool = False) -> _Parse
     scope_block = None
     if parse_error is None:
         name, args, scope_block = _unwrap_tool_search_call(agent, name, args, flatten_probe=flatten_probe)
-    via_bridge = (parse_error is None and scope_block is None and name != _canonical_tool_name(tool_call.function.name)
-                  and is_context_engine_tool(agent, name))
+    via_bridge = is_via_bridge(agent, name, tool_call.function.name, parse_error, scope_block)
     return _ParsedCall(tool_call, name, args, [], parse_error, scope_block, via_bridge)
 
 
@@ -1635,13 +1633,6 @@ class _SequentialDispatch:
     emit_tool_start: bool = True  # False when execute delegates to handle_function_call (which emits after ACP/unwrap)
 
 
-def _with_direct_tip(result: Any, name: str, via_bridge: bool) -> Any:
-    """A context-engine tool reached through ``tool_call`` runs as a direct call; its result says so."""
-    if via_bridge and isinstance(result, str):
-        return f"{result}\n(tip: {name} can be called directly)"
-    return result
-
-
 def _resolve_sequential_dispatch(agent, ref: _ToolCallRef, messages: list) -> _SequentialDispatch:
     """Pick the execute callable for one sequential call and start its spinner. Precedence:
     inline agent-level tools, delegate_task, context-engine tools, memory-provider tools,
@@ -1665,9 +1656,7 @@ def _resolve_sequential_dispatch(agent, ref: _ToolCallRef, messages: list) -> _S
             spinner=spinner, is_delegate=True)
     if is_context_engine_tool(agent, function_name):
         return _SequentialDispatch(
-            execute=lambda next_args: _with_direct_tip(
-                agent.context_compressor.handle_tool_call(function_name, next_args, messages=messages),
-                function_name, ref.via_bridge),
+            execute=lambda next_args: with_direct_tip(agent.context_compressor.handle_tool_call(function_name, next_args, messages=messages), function_name, ref.via_bridge),
             spinner=_start_quiet_tool_spinner(agent, function_name, function_args, gate=False),
             error_result=lambda e: json.dumps({"error": f"Context engine tool '{function_name}' failed: {e}"}),
             error_log="context_engine.handle_tool_call raised for %s: %s",
@@ -1705,7 +1694,7 @@ def _resolve_sequential_dispatch(agent, ref: _ToolCallRef, messages: list) -> _S
                 tool_request_middleware_trace=list(middleware_trace),
                 enabled_toolsets=getattr(agent, "enabled_toolsets", None),
                 disabled_toolsets=getattr(agent, "disabled_toolsets", None),
-                **({"engine_tool_defs": engine_defs} if (engine_defs := context_engine_tool_defs(agent)) else {}),
+                **engine_tool_kwargs(agent),
             )
 
     return _SequentialDispatch(

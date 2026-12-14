@@ -1267,6 +1267,7 @@ def _fast_mode_route_supported(
 def model_supports_ultrafast(model_id: Optional[str]) -> bool:
     """OpenAI Ultrafast (``service_tier: "ultrafast"``) is published per model, not per family."""
     from agent.model_metadata import strip_codex_context_variant_suffix
+
     base = _strip_vendor_prefix(strip_codex_context_variant_suffix(str(model_id or ""))).split(":")[0]
     return base in _OPENAI_ULTRAFAST_MODELS
 
@@ -1275,7 +1276,8 @@ def resolve_fast_mode_overrides(
     model_id: Optional[str], *, provider: Optional[str] = None, base_url: Optional[str] = None,
     tier: Optional[str] = None,
 ) -> dict[str, Any] | None:
-    """Fast overrides for /fast and bounded windows; never downgrades Ultrafast."""
+    """Route/model-gated fast overrides for /fast and bounded windows; None if unsupported.
+    Ultrafast never silently downgrades to Priority. Bedrock has its own capability matrix."""
     if tier == "flex":
         return openrouter_flex_overrides(model_id, provider, base_url, normalize_provider)
     if normalize_provider(provider) == "bedrock":
@@ -1290,7 +1292,8 @@ def resolve_fast_mode_overrides(
 
 
 def _model_dedup_key(model_id: str) -> str:
-    """Alias-aware dedup key; wire ids and curated slugs collapse together."""
+    """Case-insensitive dedup key folded through the picker-search alias table, so a bare live wire
+    id and its curated public slug (Kimi ``k3`` / ``kimi-k3``) don't both survive a merge."""
     key = str(model_id).strip().lower()
     try:
         from hermes_cli.model_search import model_alias_canonical

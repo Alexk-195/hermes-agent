@@ -1991,8 +1991,8 @@ def invoke_tool(agent, function_name: str, function_args: dict, effective_task_i
     no display logic. Used by the concurrent path; the sequential path keeps its own inline
     invocation for display."""
     from agent.inline_tool_executors import (
-        InlineToolContext, apply_transform_tool_result, context_engine_tool_defs, emit_on_tool_start,
-        emit_terminal_post_tool_call, resolve_invoke_tool_executor, tool_hook_ids,
+        InlineToolContext, apply_transform_tool_result, emit_on_tool_start, emit_terminal_post_tool_call,
+        resolve_invoke_tool_executor, tool_hook_ids,
     )
     if not isinstance(function_args, dict):
         function_args = {}
@@ -2052,11 +2052,10 @@ def invoke_tool(agent, function_name: str, function_args: dict, effective_task_i
                 disabled_toolsets=getattr(agent, "disabled_toolsets", None),
                 tool_request_middleware_trace=list(_tool_middleware_trace),
             )
-            if (engine_defs := context_engine_tool_defs(agent)): dispatch_kwargs["engine_tool_defs"] = engine_defs
             if skip_tool_execution_middleware:
                 dispatch_kwargs["skip_tool_execution_middleware"] = True
-            from tools import calls as call_path
-            return call_path.handle_function_call(function_name, next_args, effective_task_id, **dispatch_kwargs)
+            from agent.tool_search_bridge import handle_function_call_with_engine_tools
+            return handle_function_call_with_engine_tools(agent, function_name, next_args, effective_task_id, **dispatch_kwargs)
     if skip_tool_execution_middleware:
         return _execute(function_args)
     from hermes_cli.middleware import run_tool_execution_middleware
@@ -3183,12 +3182,28 @@ def force_close_tcp_sockets(client: Any) -> int:
 
 
 __all__ = [
-    "_iter_pool_sockets", "anthropic_prompt_cache_policy", "apply_pending_steer_to_tool_results",
-    "blank_cache_policy_stub", "convert_to_trajectory_format", "copy_reasoning_content_for_api",
-    "create_openai_client", "drop_thinking_only_and_merge_users", "dump_api_request_debug",
-    "extract_api_error_context", "extract_reasoning", "force_close_tcp_sockets",
-    "invoke_tool", "looks_like_codex_intermediate_ack", "plan_cache_sections_for_destination",
-    "prompt_caching_disabled_from_config", "recover_with_credential_pool", "repair_tool_call",
-    "restore_primary_runtime", "sanitize_api_messages", "sanitize_tool_call_arguments",
-    "strip_think_blocks", "switch_model", "try_recover_primary_transport",
+    "_iter_pool_sockets",
+    "anthropic_prompt_cache_policy",
+    "apply_pending_steer_to_tool_results",
+    "blank_cache_policy_stub",
+    "convert_to_trajectory_format",
+    "copy_reasoning_content_for_api",
+    "create_openai_client",
+    "drop_thinking_only_and_merge_users",
+    "dump_api_request_debug",
+    "extract_api_error_context",
+    "extract_reasoning",
+    "force_close_tcp_sockets",
+    "invoke_tool",
+    "looks_like_codex_intermediate_ack",
+    "plan_cache_sections_for_destination",
+    "prompt_caching_disabled_from_config",
+    "recover_with_credential_pool",
+    "repair_tool_call",
+    "restore_primary_runtime",
+    "sanitize_api_messages",
+    "sanitize_tool_call_arguments",
+    "strip_think_blocks",
+    "switch_model",
+    "try_recover_primary_transport",
 ]

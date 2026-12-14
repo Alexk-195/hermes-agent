@@ -9,7 +9,7 @@ import pytest
 
 from agent.context_engine import ContextEngine
 from agent import tool_executor
-from agent.inline_tool_executors import context_engine_tool_defs
+from agent.tool_search_bridge import context_engine_tool_defs
 from tools import deferral as ts
 
 ENGINE_TOOL = {"type": "function", "function": {

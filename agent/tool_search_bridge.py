@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
+from typing import Any, Optional
 
 from agent.inline_tool_executors import is_context_engine_tool
 
@@ -95,3 +95,37 @@ def _unwrap_tool_search_call(agent, function_name: str, function_args: dict,
     except Exception:
         pass
     return function_name, function_args, scope_block
+
+
+def context_engine_tool_defs(agent) -> list:
+    """Tool defs of this agent's own context-engine tools (empty without an engine: subagents, forks)."""
+    names = getattr(agent, "_context_engine_tool_names", None)
+    if not names:
+        return []
+    return [t for t in (getattr(agent, "tools", None) or [])
+            if isinstance(t, dict) and (t.get("function") or {}).get("name") in names]
+
+
+def engine_tool_kwargs(agent) -> dict:
+    """``handle_function_call`` keywords that let tool_search / tool_describe list the engine's tools
+    as directly callable (the engine, not the registry, runs them); empty without an engine."""
+    return {"engine_tool_defs": defs} if (defs := context_engine_tool_defs(agent)) else {}
+
+
+def is_via_bridge(agent, name: str, original_name: str, parse_error: Optional[str], scope_block: Optional[str]) -> bool:
+    """True when a context-engine tool was reached through ``tool_call`` (``name`` is the unwrapped name)."""
+    return (parse_error is None and scope_block is None and name != _canonical_tool_name(original_name)
+            and is_context_engine_tool(agent, name))
+
+
+def with_direct_tip(result: Any, name: str, via_bridge: bool) -> Any:
+    """A context-engine tool reached through ``tool_call`` runs as a direct call; its result says so."""
+    if via_bridge and isinstance(result, str):
+        return f"{result}\n(tip: {name} can be called directly)"
+    return result
+
+
+def handle_function_call_with_engine_tools(agent, function_name: str, function_args: dict, *call_args, **kwargs) -> Any:
+    """``tools.calls.handle_function_call`` plus the engine tool defs (see :func:`engine_tool_kwargs`)."""
+    from tools import calls as call_path
+    return call_path.handle_function_call(function_name, function_args, *call_args, **kwargs, **engine_tool_kwargs(agent))
