@@ -52,7 +52,7 @@ from hermes_cli.models_catalog_static import (
     _SILENT_DEFAULT_PROVIDERS,
     _xai_finalize_catalog,
     static_catalog_providers)
-from hermes_cli.models_reasoning_caps import _OPENROUTER_CATALOG_URL, _seed_reasoning_caps, openrouter_flex_overrides
+from hermes_cli.models_reasoning_caps import _OPENROUTER_CATALOG_URL, _seed_reasoning_caps, openrouter_flex_overrides, adds_extra_models
 from hermes_cli.models_local import (
     _OLLAMA_LOCAL_MODELS_CACHE,
     _OLLAMA_LOCAL_MODELS_CACHE_TTL,
@@ -643,6 +643,7 @@ def _fetch_live_catalog_index(url: str, timeout: float, opener) -> Optional[tupl
     return live_items, live_by_id
 
 
+@adds_extra_models
 def fetch_openrouter_models(
     timeout: float = 8.0, *, force_refresh: bool = False, cache_only: bool = False) -> list[tuple[str, str]]:
     """Return the curated OpenRouter picker list, refreshed from the live catalog when possible.
@@ -1263,8 +1264,7 @@ def resolve_fast_mode_overrides(
 ) -> dict[str, Any] | None:
     """Route/model-gated fast overrides for /fast and bounded windows; None if unsupported.
     Ultrafast never silently downgrades to Priority. Bedrock has its own capability matrix."""
-    if tier == "flex":
-        return openrouter_flex_overrides(model_id, provider, base_url, normalize_provider)
+    if tier == "flex": return openrouter_flex_overrides(model_id, provider, base_url, normalize_provider)
     if normalize_provider(provider) == "bedrock":
         return bedrock_fast_mode_overrides(model_id, base_url, tier)
     if not model_supports_fast_mode(model_id):

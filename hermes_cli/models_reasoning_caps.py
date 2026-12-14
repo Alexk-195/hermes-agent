@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from hermes_cli.openrouter_flex import openrouter_flex_overrides  # re-exported for hermes_cli.models
+from hermes_cli.picker_extras import adds_extra_models  # re-exported for hermes_cli.models
 
 
 logger = logging.getLogger("hermes_cli.models")
